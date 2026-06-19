@@ -1,0 +1,7 @@
+patients.db
+*.joblib
+__pycache__/
+*.pyc
+.streamlit/secrets.toml
+venv/
+.DS_Store
