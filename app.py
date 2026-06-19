@@ -179,7 +179,7 @@ def predict_external_api(glucose, hba, chol):
 # ---------------------------------------------------------------------------
 st.set_page_config(page_title="Health Prediction App", layout="wide")
 st.title("🩺 Health Prediction Application")
-st.caption("Patient record management with AI-based risk prediction (MIRA-style assessment task)")
+st.caption("Patient record management with AI-based risk prediction ")
 
 conn = get_connection()
 
