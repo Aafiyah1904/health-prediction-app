@@ -1,5 +1,5 @@
 """
-app.py — Health Prediction Application (MIRA-style assessment task)
+app.py — Health Prediction Application 
 
 Stack: Python + Streamlit (frontend+backend) + SQLite (persistent storage)
        + scikit-learn (custom trained ML model for risk prediction)
