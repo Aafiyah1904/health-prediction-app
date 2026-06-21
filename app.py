@@ -151,36 +151,52 @@ def predict_local_model(glucose, hba, chol):
 
 def predict_external_api(glucose, hba, chol):
     """
-    Optional path: call an external health/AI API instead of the local model.
-    Left as a template — plug in a real API key via st.secrets or an env var.
-    Falls back to the local model if no key is configured or the call fails.
+    Calls Google's Gemini API (a real external AI/ML service) to generate a health
+    risk assessment from the patient's blood test values. Requires a free API key
+    from https://aistudio.google.com/apikey stored in st.secrets["GEMINI_API_KEY"].
+    Falls back to the local model if no key is configured or the call fails, so the
+    app keeps working even without external connectivity.
     """
     try:
-        api_key = st.secrets.get("HEALTH_API_KEY", None)
+        api_key = st.secrets.get("GEMINI_API_KEY", None)
     except Exception:
         api_key = None
+
     if not api_key:
         return predict_local_model(glucose, hba, chol) + " [external API not configured, used local model]"
+
+    prompt = (
+        f"A patient has the following blood test results: "
+        f"Glucose = {glucose} mg/dL, Haemoglobin = {hba} g/dL, Cholesterol = {chol} mg/dL. "
+        f"Based on standard medical reference ranges, classify this patient's health risk as "
+        f"exactly one of: Low Risk, Moderate Risk, or High Risk. "
+        f"Respond in this exact format: '<Risk Level> - <one sentence explanation>'."
+    )
+
     try:
-        # Example shape only — replace url/payload with the real API's spec
         response = requests.post(
-            "https://example-health-api.com/v1/predict",
-            json={"glucose": glucose, "haemoglobin": hba, "cholesterol": chol},
-            headers={"Authorization": f"Bearer {api_key}"},
-            timeout=5
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": api_key
+            },
+            json={"contents": [{"parts": [{"text": prompt}]}]},
+            timeout=10
         )
         response.raise_for_status()
-        return response.json().get("risk", "Unknown")
+        result = response.json()
+        text = result["candidates"][0]["content"]["parts"][0]["text"].strip()
+        return f"{text} (via Gemini API)"
     except Exception as e:
-        return predict_local_model(glucose, hba, chol) + f" [API call failed, used local model fallback: {e}]"
+        return predict_local_model(glucose, hba, chol) + f" [External API call failed, used local model fallback: {e}]"
+
 
 # ---------------------------------------------------------------------------
 # Streamlit UI
 # ---------------------------------------------------------------------------
 st.set_page_config(page_title="Health Prediction App", layout="wide")
 st.title("🩺 Health Prediction Application")
-st.caption("Patient record management with AI-based risk prediction ")
-
+st.caption("Patient record management with AI-based risk prediction")
 conn = get_connection()
 
 df_stats = read_patients(conn)
@@ -198,7 +214,7 @@ if not df_stats.empty:
 
 prediction_mode = st.sidebar.radio(
     "Prediction source",
-    ["Custom trained ML model (recommended, offline)", "External API (template, falls back to local model)"]
+    ["Custom trained ML model (offline)", "External AI API — Gemini (requires API key, falls back to local model)"]
 )
 
 tab_add, tab_view, tab_update, tab_delete = st.tabs(["➕ Add Patient", "📋 View Records", "✏️ Update", "🗑️ Delete"])
